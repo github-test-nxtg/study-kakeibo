@@ -67,5 +67,7 @@ ipcMain.handle('tx:create', (_e, input) => {
   - ただし npm 11（Node 24 付属）は、ビルド済みがあっても `npm install` 時に node-gyp でのコンパイルを試み、C++ コンパイラがないと失敗する。npm 10（Node 22 付属）では起きない。Docker の Playwright イメージ（Node 24）では `npm install --ignore-scripts` を使っている。Windows で Node 24 を使う場合は同じ対処か、Node 22 を使う。
 - メインプロセスでも検証を必ず実行する（レンダラーは信用しない）。`checkTransactionInput` / `checkTransaction`（src/domain/validation.ts）は型の分からない値も受け取れる。
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` を維持する。
-- 既存ユーザーのデータ移行: 初回起動時に localStorage の `kakeibo:transactions` を読み、`replaceAll` で SQLite に流し込む。
+- 既存ユーザーのデータ移行: ブラウザ版で「データ」→「ファイルに書き出す」で保存し、Electron 版で「ファイルから読み込む」を使う（tests/electron で確認済み）。
+  - 当初は「初回起動時に localStorage の `kakeibo:transactions` を読んで SQLite に流し込む」予定だったが、やめた。localStorage はブラウザ（と開いた場所）ごとに別々で、Electron 版からブラウザ版の localStorage は読めない。Electron 版は最初から SQLite に保存しているので、Electron 版の localStorage に記録が残っていることもない。
+  - Electron 版で書き出すと「名前を付けて保存」ダイアログが出る（Electron の標準の動き）。
 - 月数が増えて件数が多くなったら、`summarize` などを SQL の `GROUP BY` に置き換え、Repository に `summaryByMonth()` を追加する。純粋関数版はテストの正解データとして残す。

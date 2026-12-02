@@ -15,6 +15,9 @@ Docker の場合は `docker compose up app`（ビルドと単体テスト）、
 `docker compose run --rm e2e`（画面操作テストまで全部）、
 `docker compose run --rm electron`（Electron 版の画面操作テスト）。
 
+ブラウザ版のデータを Electron 版に移すには、ブラウザ版の「データ」→「ファイルに書き出す」で保存し、
+Electron 版の「データ」→「ファイルから読み込む」でそのファイルを選びます。
+
 キーボード: `N` 新規記入 / `/` 検索 / `←` `→` 月の移動 / `Ctrl+Enter` 保存 / `Esc` 閉じる
 
 設計の詳細は CLAUDE.md、Windows アプリ化の計画は docs/electron-migration.md を参照してください。

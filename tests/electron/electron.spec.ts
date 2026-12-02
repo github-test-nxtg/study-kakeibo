@@ -103,3 +103,51 @@ test('テーマを切り替えると、メインプロセスの nativeTheme も�
   await expect.poll(themeSource).toBe('dark');
   await app.close();
 });
+
+test('ブラウザ版から移すときと同じ手順（書き出し → 読み込み）で、Electron 版にデータを取り込める', async () => {
+  const { app, page } = await launch();
+  const savePath = path.join(userData, 'backup.json');
+  // 実際のアプリでは「名前を付けて保存」ダイアログが出る。テストでは保存先を決めておく
+  const suggested = app.evaluate(({ session }, file) => new Promise<string>((resolve) => {
+    session.defaultSession.once('will-download', (_e, item) => {
+      item.setSavePath(file);
+      item.once('done', () => resolve(item.getFilename()));
+    });
+  }), savePath);
+
+  await page.getByRole('button', { name: '記入する' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('金額').fill('1357');
+  await form.getByRole('button', { name: '食費' }).click();
+  await form.getByLabel('メモ').fill('移行テスト');
+  await form.getByRole('button', { name: '記入する' }).click();
+  await expect(entry(page, '移行テスト')).toBeVisible();
+
+  await page.getByRole('button', { name: /データ/ }).click();
+  await page.getByRole('menuitem', { name: /ファイルに書き出す/ }).click();
+  expect(await suggested).toMatch(/^kakeibo-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  const exported = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+  expect(exported.items.some((t: { memo: string }) => t.memo === '移行テスト')).toBe(true);
+
+  // 空にしてから読み込む（新しい PC の Electron 版に移すのと同じ状態）
+  await page.getByRole('button', { name: /データ/ }).click();
+  await page.getByRole('menuitem', { name: /すべての記録を削除/ }).click();
+  await page.getByRole('menuitem', { name: /本当にすべて削除する/ }).click();
+  await expect(page.locator('.entry')).toHaveCount(0);
+
+  await page.getByRole('button', { name: /データ/ }).click();
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: /ファイルから読み込む/ }).click();
+  await (await choosing).setFiles(savePath);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(`${exported.items.length}件の記録があります`);
+  await dialog.getByRole('button', { name: '読み込む' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(entry(page, '移行テスト')).toBeVisible();
+  await app.close();
+
+  // SQLite に保存されているので、再起動しても残る
+  const again = await launch();
+  await expect(entry(again.page, '移行テスト')).toBeVisible();
+  await again.app.close();
+});
