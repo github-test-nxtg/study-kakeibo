@@ -14,6 +14,9 @@ import { LedgerToolbar, type TypeFilter } from './components/LedgerToolbar';
 import { TransactionList } from './components/TransactionList';
 import { TransactionForm } from './components/TransactionForm';
 import { Toast, type ToastState } from './components/Toast';
+import { ImportDialog } from './components/ImportDialog';
+import { backupFileName, parseBackup, serializeBackup, type ImportMode, type ParseBackupResult } from './domain/backup';
+import { downloadTextFile } from './utils/file';
 import { formatMonth } from './utils/format';
 
 interface Props {
@@ -22,6 +25,7 @@ interface Props {
 }
 
 type Editing = { mode: 'new' } | { mode: 'edit'; item: Transaction } | null;
+type Importing = { fileName: string; result: ParseBackupResult } | null;
 
 export function App({ repository }: Props) {
   const tx = useTransactions(repository);
@@ -38,11 +42,13 @@ export function App({ repository }: Props) {
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [chartType, setChartType] = useState<TransactionType>('expense');
   const [editing, setEditing] = useState<Editing>(null);
+  const [importing, setImporting] = useState<Importing>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const notify = useCallback((t: Omit<ToastState, 'id'>) => setToast({ ...t, id: Date.now() }), []);
   const dismissToast = useCallback(() => setToast(null), []);
+  const closeImport = useCallback(() => setImporting(null), []);
 
   // ---- 派生データ（すべて純粋関数で計算） ----
   const summary = useMemo(() => summarize(tx.items, month), [tx.items, month]);
@@ -85,7 +91,7 @@ export function App({ repository }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (editing || target.closest('input, textarea, select, [contenteditable]')) return;
+      if (editing || importing || target.closest('input, textarea, select, [contenteditable]')) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
@@ -101,7 +107,7 @@ export function App({ repository }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing]);
+  }, [editing, importing]);
 
   useEffect(() => {
     if (tx.error) notify({ message: tx.error, tone: 'error' });
@@ -132,6 +138,32 @@ export function App({ repository }: Props) {
     });
   };
 
+  const handleExport = async () => {
+    const items = await tx.exportAll();
+    downloadTextFile(backupFileName(todayISO()), serializeBackup(items, new Date().toISOString()));
+    notify({ message: `${items.length}件の記録を書き出しました` });
+  };
+
+  const handleImportFile = async (file: File) => {
+    try {
+      setImporting({ fileName: file.name, result: parseBackup(await file.text()) });
+    } catch {
+      notify({ message: 'ファイルを読み取れませんでした', tone: 'error' });
+    }
+  };
+
+  const handleImport = async (mode: ImportMode) => {
+    if (importing?.result.ok !== true) return;
+    const { added, skipped } = await tx.importItems(mode, importing.result.items);
+    setImporting(null);
+    notify({
+      message:
+        skipped > 0
+          ? `${added}件を読み込みました（すでにある${skipped}件は追加しませんでした）`
+          : `${added}件を読み込みました`,
+    });
+  };
+
   const selectedCategory = categoryFilter ? lookup(categoryFilter) : null;
   const searching = normalizeText(keyword) !== '';
 
@@ -149,6 +181,8 @@ export function App({ repository }: Props) {
         onToday={() => setMonth(currentMonth())}
         themeMode={theme.mode}
         onCycleTheme={theme.cycle}
+        onExport={() => void handleExport().catch(() => {})}
+        onImportFile={(file) => void handleImportFile(file)}
         onResetSample={() => tx.resetWithSample().then(() => notify({ message: 'サンプルデータを読み込みました' }))}
         onClearAll={() => tx.clearAll().then(() => notify({ message: 'すべての記録を削除しました' }))}
       />
@@ -218,6 +252,16 @@ export function App({ repository }: Props) {
           onSubmit={handleSubmit}
           onDelete={editing.mode === 'edit' ? () => handleDelete(editing.item) : undefined}
           onClose={() => setEditing(null)}
+        />
+      )}
+
+      {importing && (
+        <ImportDialog
+          fileName={importing.fileName}
+          result={importing.result}
+          currentCount={tx.items.length}
+          onImport={handleImport}
+          onClose={closeImport}
         />
       )}
 

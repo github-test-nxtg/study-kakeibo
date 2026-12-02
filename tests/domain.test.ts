@@ -6,6 +6,7 @@ import { shiftMonth, isValidISODate } from '../src/domain/dates';
 import { categoryBreakdown, monthlyTrend, searchTransactions, summarize } from '../src/domain/summary';
 import { parseAmount, validateTransaction } from '../src/domain/validation';
 import { createSampleTransactions } from '../src/data/sampleData';
+import { backupFileName, describeIssue, mergeTransactions, parseBackup, serializeBackup } from '../src/domain/backup';
 
 const lookup = createCategoryLookup();
 const t = (p: Partial<Transaction>): Transaction => ({
@@ -61,4 +62,63 @@ test('サンプルデータ: 未来日付なし・すべて妥当', () => {
   assert.ok(items.every((x) => x.date <= '2026-11-16'));
   assert.ok(items.every((x) => Object.keys(validateTransaction(x)).length === 0));
   assert.deepEqual(createSampleTransactions(4, now), items, '同じ日付なら同じデータになる');
+});
+
+test('backupFileName: kakeibo-backup-YYYY-MM-DD.json', () => {
+  assert.equal(backupFileName('2026-12-02'), 'kakeibo-backup-2026-12-02.json');
+});
+
+test('serializeBackup → parseBackup で元のデータに戻る', () => {
+  const items = createSampleTransactions(2, new Date(2026, 10, 16));
+  const r = parseBackup(serializeBackup(items, '2026-12-02T00:00:00.000Z'));
+  assert.ok(r.ok);
+  assert.deepEqual(r.items, items);
+});
+
+test('serializeBackup: 保存項目以外は書き出さない', () => {
+  const extra = { ...t({ id: 'a' }), secret: 'x' } as Transaction;
+  const json = JSON.parse(serializeBackup([extra], '2026-12-02T00:00:00.000Z'));
+  assert.equal(json.format, 'kakeibo-backup');
+  assert.equal(json.version, 1);
+  assert.ok(!('secret' in json.items[0]));
+});
+
+test('parseBackup: ファイル全体が不正', () => {
+  const reasons = (text: string) => {
+    const r = parseBackup(text);
+    assert.ok(!r.ok);
+    return r.issues.map((i) => i.index);
+  };
+  assert.deepEqual(reasons('{not json'), [null]);
+  assert.deepEqual(reasons('[]'), [null]);
+  assert.deepEqual(reasons(JSON.stringify({ format: 'kakeibo-backup', version: 99, items: [] })), [null]);
+  assert.deepEqual(reasons(JSON.stringify({ format: 'kakeibo-backup', version: 1 })), [null]);
+});
+
+test('parseBackup: 不正な記録の件数と理由をすべて返す', () => {
+  const items = [
+    t({ id: 'ok' }),
+    t({ id: 'bad-amount', amount: 12.5 }),
+    t({ id: 'bad-date', date: '2026-02-30' }),
+    { ...t({ id: 'no-memo' }), memo: undefined },
+    t({ id: 'ok' }),
+    'text',
+  ];
+  const r = parseBackup(JSON.stringify({ format: 'kakeibo-backup', version: 1, exportedAt: '', items }));
+  assert.ok(!r.ok);
+  assert.deepEqual(r.issues.map((i) => i.index), [1, 2, 3, 4, 5]);
+  assert.match(describeIssue(r.issues[0]), /^2件目: 1円以上の整数/);
+  assert.match(r.issues[1].reason, /日付/);
+  assert.match(r.issues[2].reason, /memo/);
+  assert.match(r.issues[3].reason, /重複/);
+});
+
+test('mergeTransactions: 同じ id は重複させず既存を残す', () => {
+  const existing = [t({ id: 'a', amount: 100 }), t({ id: 'b' })];
+  const incoming = [t({ id: 'a', amount: 999 }), t({ id: 'c' })];
+  const r = mergeTransactions(existing, incoming);
+  assert.deepEqual(r.items.map((x) => x.id), ['a', 'b', 'c']);
+  assert.equal(r.items[0].amount, 100);
+  assert.equal(r.added, 1);
+  assert.equal(r.skipped, 1);
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Transaction, TransactionInput } from '../types';
 import type { TransactionRepository } from '../data/repository';
 import { createSampleTransactions } from '../data/sampleData';
+import { mergeTransactions, type ImportMode } from '../domain/backup';
 
 type Status = 'loading' | 'ready' | 'error';
 
@@ -108,7 +109,27 @@ export function useTransactions(repository: TransactionRepository) {
     [repository, run],
   );
 
-  return { items, status, error, dismissError: () => setError(null), add, edit, remove, restore, resetWithSample, clearAll };
+  /** 書き出し用。画面の state ではなく保存先の最新の内容を返す */
+  const exportAll = useCallback(() => run(() => repository.list()), [repository, run]);
+
+  /** 検証済みの記録を読み込む。追加の場合、同じ id の記録は追加しない */
+  const importItems = useCallback(
+    (mode: ImportMode, incoming: Transaction[]) =>
+      run(async () => {
+        if (mode === 'replace') {
+          await repository.replaceAll(incoming);
+          setItems(incoming);
+          return { added: incoming.length, skipped: 0 };
+        }
+        const merged = mergeTransactions(await repository.list(), incoming);
+        await repository.replaceAll(merged.items);
+        setItems(merged.items);
+        return { added: merged.added, skipped: merged.skipped };
+      }),
+    [repository, run],
+  );
+
+  return { items, status, error, dismissError: () => setError(null), add, edit, remove, restore, resetWithSample, clearAll, exportAll, importItems };
 }
 
 function toMessage(e: unknown): string {

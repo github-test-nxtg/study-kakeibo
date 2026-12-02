@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -151,4 +152,102 @@ test('タブ名に表示中の月が出る', async ({ page }) => {
   await expect(page).toHaveTitle('家計簿 - 2026年11月');
   await page.getByRole('button', { name: '前の月' }).click();
   await expect(page).toHaveTitle('家計簿 - 2026年10月');
+});
+// ---- ファイルへの書き出し・読み込み ----
+
+async function openDataMenu(page: Page) {
+  await page.getByRole('button', { name: /データ/ }).click();
+}
+
+/** 「ファイルに書き出す」で保存されたファイルのパスを返す */
+async function exportToFile(page: Page, savePath: string) {
+  await openDataMenu(page);
+  const downloading = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: /ファイルに書き出す/ }).click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('kakeibo-backup-2026-11-16.json');
+  await download.saveAs(savePath);
+  return savePath;
+}
+
+async function chooseImportFile(page: Page, filePath: string) {
+  await openDataMenu(page);
+  const choosing = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: /ファイルから読み込む/ }).click();
+  await (await choosing).setFiles(filePath);
+}
+
+/** 全期間の明細（アクセシブルネーム）を並び順どおりに取得する */
+async function allEntryNames(page: Page) {
+  await page.getByLabel('全期間から探す').check();
+  return page.locator('.entry').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')));
+}
+
+test('書き出したファイルを読み込むと、同じデータに戻る', async ({ page }, testInfo) => {
+  await addRecord(page, { amount: '4321', category: '食費', memo: 'E2E書き出し' });
+  const file = await exportToFile(page, testInfo.outputPath('backup.json'));
+  const before = await allEntryNames(page);
+  expect(before.length).toBeGreaterThan(50);
+
+  // 全部消してから読み込む
+  await openDataMenu(page);
+  await page.getByRole('menuitem', { name: /すべての記録を削除/ }).click();
+  await page.getByRole('menuitem', { name: /本当にすべて削除する/ }).click();
+  await expect(page.locator('.entry')).toHaveCount(0);
+
+  await chooseImportFile(page, file);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(`${before.length}件の記録があります`);
+  await dialog.getByRole('radio', { name: /置き換える/ }).check();
+  await dialog.getByRole('button', { name: '読み込む' }).click();
+  // 置き換えは確認してから実行する
+  await expect(dialog.getByRole('alert')).toContainText('すべて削除され');
+  await dialog.getByRole('button', { name: '置き換えて読み込む' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`${before.length}件を読み込みました`)).toBeVisible();
+
+  expect(await allEntryNames(page)).toEqual(before);
+  await page.reload();
+  expect(await allEntryNames(page)).toEqual(before);
+});
+
+test('追加で読み込むと、同じ記録は重複しない', async ({ page }, testInfo) => {
+  const file = await exportToFile(page, testInfo.outputPath('backup.json'));
+  const before = await allEntryNames(page);
+  await addRecord(page, { amount: '777', category: '食費', memo: 'E2E追加' });
+
+  await chooseImportFile(page, file);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('radio', { name: /追加する/ })).toBeChecked();
+  await dialog.getByRole('button', { name: '読み込む' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(`0件を読み込みました（すでにある${before.length}件は追加しませんでした）`)).toBeVisible();
+
+  // サンプルには同じ表示名の記録もあるので、件数と中身（並び替えて比較）で確かめる
+  const after = await allEntryNames(page);
+  const added = after.filter((name) => name?.includes('E2E追加'));
+  expect(added).toHaveLength(1);
+  expect(after.filter((name) => !name?.includes('E2E追加')).sort()).toEqual([...before].sort());
+});
+
+test('不正なデータを含むファイルは、件数と理由を表示して読み込まない', async ({ page }, testInfo) => {
+  const before = await allEntryNames(page);
+  const ok = { id: 'x1', type: 'expense', date: '2026-11-01', categoryId: 'food', amount: 100, memo: '', createdAt: '', updatedAt: '' };
+  const file = testInfo.outputPath('broken.json');
+  fs.writeFileSync(file, JSON.stringify({
+    format: 'kakeibo-backup',
+    version: 1,
+    exportedAt: '',
+    items: [ok, { ...ok, id: 'x2', amount: -5 }, { ...ok, id: 'x3', date: '2026-13-01' }],
+  }));
+
+  await chooseImportFile(page, file);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('読み込めませんでした');
+  await expect(dialog.getByRole('alert')).toContainText('不正なデータが 2件');
+  const issues = dialog.getByRole('list', { name: '不正なデータ' }).getByRole('listitem');
+  await expect(issues).toHaveText(['2件目: 1円以上の整数で入力してください', '3件目: 日付を正しく入力してください']);
+  await dialog.getByRole('button', { name: '閉じる' }).last().click();
+  await expect(dialog).toBeHidden();
+  expect(await allEntryNames(page)).toEqual(before);
 });

@@ -175,6 +175,7 @@ button { cursor: pointer; }
 .menu__panel button:hover { background: var(--surface-2); }
 .menu__panel small { color: var(--ink-soft); font-size: 12px; }
 .menu__panel .danger { color: var(--expense); font-weight: 700; }
+.menu__sep { border: 0; border-top: 1px solid var(--rule); margin: 4px 6px; }
 
 /* ===== レイアウト ===== */
 .layout {
@@ -301,6 +302,26 @@ button { cursor: pointer; }
   animation: rise .18s ease-out;
 }
 .dialog--income { border-top-color: var(--income); }
+.dialog--neutral { border-top-color: var(--accent); }
+.import { display: grid; gap: 14px; }
+.import p { margin: 0; }
+.import__file { font-size: 14px; overflow-wrap: anywhere; }
+.import__option {
+  display: flex; align-items: flex-start; gap: 10px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 11px; font-size: 14px;
+}
+.import__option:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.import__option input { margin-top: 3px; accent-color: var(--accent); }
+.import__option span { display: grid; gap: 2px; font-weight: 700; }
+.import__option small { font-weight: 400; font-size: 12px; color: var(--ink-soft); }
+.import__option + .import__option { margin-top: 6px; }
+.import__warning {
+  background: var(--expense-soft); color: var(--expense); border-radius: var(--radius);
+  padding: 9px 11px; font-size: 13px; font-weight: 700;
+}
+.import__issues { margin: 0; padding-left: 1.4em; font-size: 13px; color: var(--ink-soft); max-height: 220px; overflow-y: auto; }
+.import .dialog__actions { justify-content: flex-end; }
+.primary-btn--danger { background: var(--expense); }
 .dialog__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .dialog__head h2 { margin: 0; font-size: 17px; }
 .dialog form { display: grid; gap: 14px; }

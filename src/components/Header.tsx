@@ -10,6 +10,8 @@ interface Props {
   onToday: () => void;
   themeMode: ThemeMode;
   onCycleTheme: () => void;
+  onExport: () => void;
+  onImportFile: (file: File) => void;
   onResetSample: () => void;
   onClearAll: () => void;
 }
@@ -46,16 +48,29 @@ export function Header(props: Props) {
         <button className="ghost-btn" onClick={props.onCycleTheme} title={`表示テーマ：${theme.text}（クリックで切り替え）`} aria-label={`表示テーマ：${theme.text}`}>
           <span aria-hidden="true">{theme.icon}</span> <span className="theme-label">{theme.text}</span>
         </button>
-        <DataMenu onResetSample={props.onResetSample} onClearAll={props.onClearAll} />
+        <DataMenu
+          onExport={props.onExport}
+          onImportFile={props.onImportFile}
+          onResetSample={props.onResetSample}
+          onClearAll={props.onClearAll}
+        />
       </div>
     </header>
   );
 }
 
-function DataMenu({ onResetSample, onClearAll }: { onResetSample: () => void; onClearAll: () => void }) {
+interface DataMenuProps {
+  onExport: () => void;
+  onImportFile: (file: File) => void;
+  onResetSample: () => void;
+  onClearAll: () => void;
+}
+
+function DataMenu({ onExport, onImportFile, onResetSample, onClearAll }: DataMenuProps) {
   const [open, setOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -80,8 +95,28 @@ function DataMenu({ onResetSample, onClearAll }: { onResetSample: () => void; on
       <button className="ghost-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         データ ▾
       </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = ''; // 同じファイルをもう一度選べるようにする
+          if (file) onImportFile(file);
+        }}
+      />
       {open && (
         <div className="menu__panel" role="menu">
+          <button role="menuitem" onClick={() => { onExport(); setOpen(false); }}>
+            ファイルに書き出す
+            <small>すべての記録を JSON ファイルに保存します</small>
+          </button>
+          <button role="menuitem" onClick={() => { fileRef.current?.click(); setOpen(false); }}>
+            ファイルから読み込む
+            <small>書き出したファイルから記録を戻します</small>
+          </button>
+          <hr className="menu__sep" />
           <button role="menuitem" onClick={() => { onResetSample(); setOpen(false); }}>
             サンプルデータに戻す
             <small>今のデータを置き換えて、直近6か月分の記録を入れます</small>
