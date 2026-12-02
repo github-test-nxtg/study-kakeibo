@@ -2,15 +2,43 @@
 // あわせて Electron 用の dist-electron/main.js・preload.js も出力する。
 // 単一HTMLは Artifacts・ブラウザでもそのまま動き、Electron でも同じファイルを読み込む。
 import * as esbuild from 'esbuild';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
 const watch = process.argv.includes('--watch');
 
+const sha256 = (text) => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+
+/**
+ * Content-Security-Policy。外部への通信・読み込みを一切許可せず、
+ * インラインの <style> と <script> はハッシュで1つずつ許可する（'unsafe-inline' は使わない）。
+ * React の style 属性（CSSOM 経由）は style-src の対象外なので動く。
+ */
+function contentSecurityPolicy(css, js) {
+  return [
+    "default-src 'none'",
+    `script-src ${sha256(js)}`,
+    `style-src ${sha256(css)}`,
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ');
+}
+
 async function writeHtml(js) {
-  const css = await readFile('src/styles.css', 'utf8');
+  // HTML のパーサーは改行を LF にそろえてからハッシュを計算するので、こちらも LF にしておく
+  // （Windows で CRLF のまま取り出された styles.css でもハッシュが一致するように）
+  const css = (await readFile('src/styles.css', 'utf8')).replace(/\r\n?/g, '\n');
+  js = js.replace(/\r\n?/g, '\n');
   const template = await readFile('index.template.html', 'utf8');
+  for (const mark of ['<!--__CSP__-->', '/*__CSS__*/', '/*__JS__*/']) {
+    if (!template.includes(mark)) throw new Error(`index.template.html に ${mark} がありません`);
+  }
   const safeJs = js.replace(/<\/script/gi, '<\\/script');
-  const html = template.replace('/*__CSS__*/', () => css).replace('/*__JS__*/', () => safeJs);
+  const csp = `<meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(css, safeJs)}">`;
+  const html = template
+    .replace('<!--__CSP__-->', () => csp)
+    .replace('/*__CSS__*/', () => css)
+    .replace('/*__JS__*/', () => safeJs);
   await mkdir('dist', { recursive: true });
   await writeFile('dist/index.html', html);
   console.log(`dist/index.html (${(html.length / 1024).toFixed(1)} KB)`);

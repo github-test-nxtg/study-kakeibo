@@ -28,7 +28,7 @@ React (renderer)
 | `electron/db.ts` | 新規。better-sqlite3 で `docs/schema.sql` を実行し CRUD を提供。カテゴリは初回に `DEFAULT_CATEGORIES` を投入 | 済 |
 | `src/hooks/useTheme.ts` | `nativeTheme.themeSource` と同期。preload が `window.kakeiboDesktop.setTheme`（型は `src/platform/desktopApi.ts`）を公開し、main は `isThemeMode` で検証してから設定する | 済 |
 | `build.mjs` | electron-vite は使わず、同じ esbuild で `dist-electron/main.js`・`preload.js` も出力するようにした | 済 |
-| `index.template.html` | Google Fonts を同梱フォントに変更し、CSP を設定 | 未 |
+| `index.template.html` | Google Fonts の読み込みをやめ、OS のフォント（Windows 10 以降は標準の BIZ UDPゴシック）を使う。CSP は build.mjs がインラインの CSS・JS のハッシュから作って埋め込む（外部への読み込みは一切許可しない） | 済 |
 
 ## スケッチ
 

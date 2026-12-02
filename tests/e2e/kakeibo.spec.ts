@@ -251,3 +251,32 @@ test('不正なデータを含むファイルは、件数と理由を表示し�
   await expect(dialog).toBeHidden();
   expect(await allEntryNames(page)).toEqual(before);
 });
+
+test('CSP が有効で、外部への読み込みはなく、アプリの操作は CSP に引っかからない', async ({ page }, testInfo) => {
+  const violations: string[] = [];
+  const requests: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.text().includes('Content Security Policy')) violations.push(msg.text());
+  });
+  page.on('request', (req) => requests.push(req.url()));
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('11月');
+
+  // ふだんの操作（記入・グラフ・テーマ切り替え・書き出し）
+  await addRecord(page, { amount: '1500', category: '食費', memo: 'CSP確認' });
+  await expect(entry(page, 'CSP確認')).toBeVisible();
+  await page.getByRole('button', { name: /表示テーマ/ }).click();
+  await exportToFile(page, testInfo.outputPath('csp.json'));
+
+  // あとから差し込んだスクリプトは実行されない
+  const injected = await page.evaluate(() => {
+    const s = document.createElement('script');
+    s.textContent = 'window.__injected = true';
+    document.head.append(s);
+    return (window as unknown as { __injected?: boolean }).__injected === true;
+  });
+  expect(injected).toBe(false);
+  // 差し込みで出た違反だけが記録されている
+  expect(violations).toHaveLength(1);
+  expect(requests.every((url) => /^(file|blob|data):/.test(url))).toBe(true);
+});

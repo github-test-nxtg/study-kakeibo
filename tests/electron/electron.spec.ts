@@ -34,8 +34,13 @@ test('Electron 版は IPC 経由で保存し、レンダラーから Node は使
     api: typeof window.kakeiboApi,
     require: typeof (window as unknown as { require?: unknown }).require,
     process: typeof (window as unknown as { process?: unknown }).process,
+    csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.getAttribute('content') ?? '',
+    // CSP のハッシュが合わないとスタイルが丸ごと無効になるので、CSS が効いていることも見る
+    font: getComputedStyle(document.body).fontFamily,
   }));
-  expect(exposed).toEqual({ api: 'object', require: 'undefined', process: 'undefined' });
+  expect(exposed.font).toContain('BIZ UDPGothic');
+  expect(exposed).toMatchObject({ api: 'object', require: 'undefined', process: 'undefined' });
+  expect(exposed.csp).toMatch(/^default-src 'none'/);
   await app.close();
 });
 
