@@ -12,7 +12,11 @@ React 18 + TypeScript の家計簿アプリ試作品。将来 Electron + SQLite 
 - `npm run check` … 型チェック＋単体テスト＋ビルド（数秒）
 - `npm run test:e2e` … 画面操作テスト（Playwright、tests/e2e）
 - `npm run electron` … Electron 版を起動（データは `%APPDATA%\kakeibo-prototype\kakeibo.db`）
-- `npm run test:electron` … Electron 版の画面操作テスト（tests/electron。Linux では `xvfb-run -a` を付ける）
+- `npm run test:electron` … Electron 版の画面操作テスト（tests/electron。Linux では `xvfb-run -a` を付ける）。
+  `KAKEIBO_EXECUTABLE` にパッケージ版の実行ファイルを指定すると、そちらを起動してテストする
+- `npm run dist:win` … Windows 用インストーラー（release/kakeibo-setup-<版>.exe、electron-builder）を作る。Windows 上で実行する。
+  GitHub Actions の windows ジョブが作り、成果物 kakeibo-setup-windows としてダウンロードできる
+- `npm run dist:dir` … インストーラーを作らず、実行できるフォルダーだけ作る（release/*-unpacked。Docker の Linux でも動く）
 - `docker compose run --rm e2e` … 型チェック〜ブラウザ版 E2E まですべて。作業の最後に必ず実行する
 - `docker compose run --rm electron` … Electron 版の画面操作テスト。electron/ や src/data を変えたら実行する
 

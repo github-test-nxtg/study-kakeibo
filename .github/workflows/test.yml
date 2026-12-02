@@ -48,3 +48,34 @@ jobs:
           name: playwright-report-electron
           path: playwright-report-electron/
           retention-days: 7
+
+  # Windows 用インストーラーを作り、インストーラーに入るものと同じアプリ（win-unpacked）で画面操作テストをする
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Windows でも SQLite（better-sqlite3）を含む単体テストが通ること
+      - run: npm test
+      - run: npm run dist:win
+      - name: パッケージ版で画面操作テスト
+        run: npx playwright test -c playwright.electron.config.ts
+        env:
+          KAKEIBO_EXECUTABLE: release/win-unpacked/kakeibo.exe
+      - name: インストーラーを保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: kakeibo-setup-windows
+          path: release/kakeibo-setup-*.exe
+          retention-days: 14
+      - name: 失敗時のレポートを保存
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-windows
+          path: playwright-report-electron/
+          retention-days: 7

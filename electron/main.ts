@@ -12,8 +12,9 @@ import { KakeiboDatabase } from './db';
  * レンダラーから来た値は信用せず、ここで必ず検証してから DB に渡す。
  */
 
-// E2E テストでは一時フォルダを使う（通常は %APPDATA%\kakeibo-prototype。package.json の name から決まる）
-if (process.env.KAKEIBO_USER_DATA) app.setPath('userData', process.env.KAKEIBO_USER_DATA);
+// データの保存先（%APPDATA%\kakeibo-prototype）。Electron の既定は productName（家計簿）から決まり、
+// インストーラー版と `npm run electron` で変わってしまうので、ここで固定する。E2E テストでは一時フォルダを使う
+app.setPath('userData', process.env.KAKEIBO_USER_DATA || path.join(app.getPath('appData'), 'kakeibo-prototype'));
 
 let db: KakeiboDatabase | null = null;
 

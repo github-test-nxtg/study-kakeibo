@@ -17,10 +17,18 @@ test.afterEach(() => {
   fs.rmSync(userData, { recursive: true, force: true });
 });
 
+/**
+ * KAKEIBO_EXECUTABLE にパッケージ版の実行ファイル（release/win-unpacked/kakeibo.exe など）を指定すると、
+ * ソースではなくインストーラーに入るものと同じアプリを起動してテストする
+ */
+const executablePath = process.env.KAKEIBO_EXECUTABLE ? path.resolve(process.env.KAKEIBO_EXECUTABLE) : undefined;
+
 async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
+  const args = executablePath ? [] : ['.'];
   // Docker などで root として動かすときは Chromium のサンドボックスが使えない（テスト時のみ）
-  const args = process.getuid?.() === 0 ? ['.', '--no-sandbox'] : ['.'];
-  const app = await electron.launch({ args, env: { ...process.env, KAKEIBO_USER_DATA: userData } });
+  if (process.getuid?.() === 0) args.push('--no-sandbox');
+  const app = await electron.launch({ executablePath, args, env: { ...process.env, KAKEIBO_USER_DATA: userData } });
+  expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(executablePath !== undefined);
   const page = await app.firstWindow();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   return { app, page };

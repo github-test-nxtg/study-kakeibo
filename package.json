@@ -13,12 +13,12 @@
     "test": "esbuild tests/domain.test.ts tests/data.test.ts tests/db.test.ts --bundle --platform=node --format=esm --outdir=.test-dist --out-extension:.js=.mjs --loader:.sql=text --external:better-sqlite3 --log-level=warning && node --test .test-dist/domain.test.mjs .test-dist/data.test.mjs .test-dist/db.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "test:e2e": "npm run build && playwright test",
-    "test:all": "npm run check && playwright test"
+    "test:all": "npm run check && playwright test",
+    "dist:win": "npm run build && electron-builder --win --publish never",
+    "dist:dir": "npm run build && electron-builder --dir --publish never"
   },
   "dependencies": {
-    "better-sqlite3": "13.2.0",
-    "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "better-sqlite3": "13.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
@@ -27,7 +27,45 @@
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
     "electron": "45.3.1",
+    "electron-builder": "26.18.0",
     "esbuild": "0.24.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
     "typescript": "5.6.3"
+  },
+  "build": {
+    "appId": "kakeibo.prototype",
+    "productName": "家計簿",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/index.html",
+      "dist-electron/**/*"
+    ],
+    "npmRebuild": false,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "kakeibo"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "家計簿",
+      "artifactName": "kakeibo-setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "dir",
+      "executableName": "kakeibo"
+    }
   }
 }

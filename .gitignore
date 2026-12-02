@@ -5,3 +5,4 @@ dist-electron/
 test-results/
 playwright-report/
 playwright-report-electron/
+release/

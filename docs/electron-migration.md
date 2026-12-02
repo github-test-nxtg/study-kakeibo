@@ -30,6 +30,21 @@ React (renderer)
 | `build.mjs` | electron-vite は使わず、同じ esbuild で `dist-electron/main.js`・`preload.js` も出力するようにした | 済 |
 | `index.template.html` | Google Fonts の読み込みをやめ、OS のフォント（Windows 10 以降は標準の BIZ UDPゴシック）を使う。CSP は build.mjs がインラインの CSS・JS のハッシュから作って埋め込む（外部への読み込みは一切許可しない） | 済 |
 
+## Windows 用インストーラー
+
+- electron-builder（開発用依存）で NSIS のインストーラーを作る。設定は package.json の `build`。
+  - ユーザー単位のインストール（管理者権限不要）。インストール先は変更できる。スタートメニューとデスクトップにショートカット「家計簿」を作る。
+  - アンインストールしてもデータ（`%APPDATA%\kakeibo-prototype\kakeibo.db`）は消さない。
+  - 保存先は electron/main.ts で固定している（Electron の既定は productName から決まり、「家計簿」になってしまうため）。
+- インストーラーに入る実行時の依存は better-sqlite3 だけ。React などは dist/index.html に同梱済みなので devDependencies にした。
+- better-sqlite3 は Node-API のビルド済みバイナリがそのまま使えるので、`npmRebuild: false`（Electron 用のビルドし直しをしない）。
+- 作成は GitHub Actions の windows ジョブ（windows-latest）。インストーラーに入るものと同じ `release/win-unpacked/kakeibo.exe` で tests/electron を実行してから、インストーラーを成果物として保存する。
+- 未対応:
+  - コード署名をしていないので、初回は SmartScreen の警告が出る（「詳細情報」→「実行」で起動できる）。
+  - アプリのアイコンは Electron の既定のまま。
+  - 自動更新はない。新しい版のインストーラーを実行すると上書きされる。
+- electron-builder が使う tar・minimatch などに `npm audit` の警告がある（ビルド時にだけ使い、インストーラーには入らない）。electron-builder 26 系では未修正。
+
 ## スケッチ
 
 ```ts

@@ -15,6 +15,9 @@ Docker の場合は `docker compose up app`（ビルドと単体テスト）、
 `docker compose run --rm e2e`（画面操作テストまで全部）、
 `docker compose run --rm electron`（Electron 版の画面操作テスト）。
 
+Windows 用インストーラーは GitHub Actions の windows ジョブが作ります（成果物 `kakeibo-setup-windows`）。
+Windows で自分で作る場合は `npm run dist:win`（release/ に出力）。
+
 ブラウザ版のデータを Electron 版に移すには、ブラウザ版の「データ」→「ファイルに書き出す」で保存し、
 Electron 版の「データ」→「ファイルから読み込む」でそのファイルを選びます。
 
