@@ -1,5 +1,5 @@
 import type { ISODate, Transaction } from '../types';
-import { validateTransaction } from './validation';
+import { checkTransaction } from './validation';
 
 /**
  * バックアップファイル（JSON）の変換と検証。
@@ -92,17 +92,10 @@ export function describeIssue(issue: BackupIssue): string {
 }
 
 function checkItem(raw: unknown, seen: Set<string>): string | null {
-  if (!isObject(raw)) return '記録の形式が正しくありません';
-  if (typeof raw.id !== 'string' || raw.id === '') return 'id がありません';
-  if (seen.has(raw.id)) return `id「${raw.id}」が重複しています`;
-  const wrongType = (['type', 'date', 'categoryId', 'memo', 'createdAt', 'updatedAt'] as const).find(
-    (key) => typeof raw[key] !== 'string',
-  );
-  if (wrongType) return `${wrongType} が文字列ではありません`;
-  if (typeof raw.amount !== 'number') return 'amount が数値ではありません';
-  const errors = validateTransaction(raw as unknown as Transaction);
-  const messages = Object.values(errors);
-  return messages.length > 0 ? messages.join('、') : null;
+  const issue = checkTransaction(raw);
+  if (issue) return issue;
+  const id = (raw as Transaction).id;
+  return seen.has(id) ? `id「${id}」が重複しています` : null;
 }
 
 /** 余計なプロパティを落として、保存する項目だけにする */

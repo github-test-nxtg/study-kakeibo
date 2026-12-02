@@ -5,13 +5,16 @@ React 18 + TypeScript の家計簿アプリ試作品。将来 Electron + SQLite 
 
 ## コマンド
 - `npm install`（初回のみ E2E 用ブラウザも `npx playwright install chromium`）
-- `npm run build` … dist/index.html（CSS/JS インラインの単一ファイル）を生成
+- `npm run build` … dist/index.html（CSS/JS インラインの単一ファイル）と dist-electron/（Electron のメイン・preload）を生成
 - `npm run dev` … 変更を監視して dist/index.html を再生成
-- `npm run typecheck` … tsc --noEmit
-- `npm test` … src/domain と sampleData の単体テスト（node:test）
+- `npm run typecheck` … tsc --noEmit（src と electron の両方）
+- `npm test` … src/domain・sampleData・IPC Repository・SQLite（electron/db.ts）の単体テスト（node:test、tests/*.test.ts）
 - `npm run check` … 型チェック＋単体テスト＋ビルド（数秒）
 - `npm run test:e2e` … 画面操作テスト（Playwright、tests/e2e）
-- `docker compose run --rm e2e` … 上記すべて。作業の最後に必ず実行する
+- `npm run electron` … Electron 版を起動（データは `%APPDATA%\kakeibo-prototype\kakeibo.db`）
+- `npm run test:electron` … Electron 版の画面操作テスト（tests/electron。Linux では `xvfb-run -a` を付ける）
+- `docker compose run --rm e2e` … 型チェック〜ブラウザ版 E2E まですべて。作業の最後に必ず実行する
+- `docker compose run --rm electron` … Electron 版の画面操作テスト。electron/ や src/data を変えたら実行する
 
 ## 自動チェック
 - `.claude/settings.json` の Stop フックが、応答の終わりに `npm run check` を自動実行する。

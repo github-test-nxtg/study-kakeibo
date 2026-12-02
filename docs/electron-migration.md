@@ -1,6 +1,6 @@
 # Electron + SQLite への移行メモ
 
-> ここにあるコードは設計の方向性を示すスケッチで、まだ動作確認していません。
+> 「スケッチ」の節は当初の設計案。実際のコードは electron/ と src/data/ を参照（Electron 版は tests/electron で動作確認済み）。
 
 ## 方針
 
@@ -18,16 +18,17 @@ React (renderer)
 
 ## 変更が必要なファイル
 
-| ファイル | 変更内容 |
-|---|---|
-| `src/main.tsx` | `new LocalStorageTransactionRepository()` → `new IpcTransactionRepository(window.kakeiboApi)` |
-| `src/data/ipcRepository.ts` | 新規。`TransactionRepository` を IPC 呼び出しで実装 |
-| `electron/main.ts` | 新規。BrowserWindow 作成、`ipcMain.handle` 登録、DB 初期化 |
-| `electron/preload.ts` | 新規。`contextBridge.exposeInMainWorld('kakeiboApi', …)` |
-| `electron/db.ts` | 新規。better-sqlite3 で `docs/schema.sql` を実行し CRUD を提供 |
-| `src/hooks/useTheme.ts` | `nativeTheme.themeSource` と同期（任意） |
-| `build.mjs` | electron-vite などに置き換え |
-| `index.template.html` | Google Fonts を同梱フォントに変更し、CSP を設定 |
+| ファイル | 変更内容 | 状況 |
+|---|---|---|
+| `src/main.tsx` | `window.kakeiboApi` があれば `new IpcTransactionRepository(window.kakeiboApi)`、なければ localStorage | 済 |
+| `src/data/ipcRepository.ts` | 新規。`TransactionRepository` を IPC 呼び出しで実装。IPC のエラーは本文だけ取り出して `RepositoryError` にする | 済 |
+| `src/data/kakeiboApi.ts` | 新規。preload が公開する API の型（`KakeiboApi`）とチャンネル名（`KAKEIBO_CHANNELS`） | 済 |
+| `electron/main.ts` | 新規。BrowserWindow 作成、`ipcMain.handle` 登録（受け取った値を検証してから DB へ）、DB 初期化 | 済 |
+| `electron/preload.ts` | 新規。`contextBridge.exposeInMainWorld('kakeiboApi', …)` | 済 |
+| `electron/db.ts` | 新規。better-sqlite3 で `docs/schema.sql` を実行し CRUD を提供。カテゴリは初回に `DEFAULT_CATEGORIES` を投入 | 済 |
+| `src/hooks/useTheme.ts` | `nativeTheme.themeSource` と同期（任意） | 未 |
+| `build.mjs` | electron-vite は使わず、同じ esbuild で `dist-electron/main.js`・`preload.js` も出力するようにした | 済 |
+| `index.template.html` | Google Fonts を同梱フォントに変更し、CSP を設定 | 未 |
 
 ## スケッチ
 
@@ -62,8 +63,9 @@ ipcMain.handle('tx:create', (_e, input) => {
 
 ## 注意点
 
-- `better-sqlite3` はネイティブモジュール。`electron-rebuild`（または electron-builder の `install-app-deps`）が必要。
-- メインプロセスでも `validateTransaction` を必ず実行する（レンダラーは信用しない）。
+- `better-sqlite3` はネイティブモジュールだが、v13 は Node-API 版のビルド済みバイナリ（Windows/macOS/Linux）を同梱しているので、`electron-rebuild` は不要。Node（単体テスト）と Electron で同じものが使える。
+  - ただし npm 11（Node 24 付属）は、ビルド済みがあっても `npm install` 時に node-gyp でのコンパイルを試み、C++ コンパイラがないと失敗する。npm 10（Node 22 付属）では起きない。Docker の Playwright イメージ（Node 24）では `npm install --ignore-scripts` を使っている。Windows で Node 24 を使う場合は同じ対処か、Node 22 を使う。
+- メインプロセスでも検証を必ず実行する（レンダラーは信用しない）。`checkTransactionInput` / `checkTransaction`（src/domain/validation.ts）は型の分からない値も受け取れる。
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true` を維持する。
 - 既存ユーザーのデータ移行: 初回起動時に localStorage の `kakeibo:transactions` を読み、`replaceAll` で SQLite に流し込む。
 - 月数が増えて件数が多くなったら、`summarize` などを SQL の `GROUP BY` に置き換え、Repository に `summaryByMonth()` を追加する。純粋関数版はテストの正解データとして残す。

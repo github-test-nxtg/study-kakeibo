@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-electron/
 .test-dist/
 test-results/
 playwright-report/
+playwright-report-electron/

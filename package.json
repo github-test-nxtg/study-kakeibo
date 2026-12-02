@@ -3,23 +3,30 @@
   "version": "0.1.0",
   "private": true,
   "description": "家計簿アプリ試作品（React + TypeScript）。Electron + SQLite への移行を前提とした構成。",
+  "main": "dist-electron/main.js",
   "scripts": {
+    "electron": "npm run build && electron .",
+    "test:electron": "npm run build && playwright test -c playwright.electron.config.ts",
     "build": "node build.mjs",
     "dev": "node build.mjs --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "esbuild tests/domain.test.ts --bundle --platform=node --format=esm --outfile=.test-dist/domain.test.mjs --log-level=warning && node --test .test-dist/domain.test.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.electron.json",
+    "test": "esbuild tests/domain.test.ts tests/data.test.ts tests/db.test.ts --bundle --platform=node --format=esm --outdir=.test-dist --out-extension:.js=.mjs --loader:.sql=text --external:better-sqlite3 --log-level=warning && node --test .test-dist/domain.test.mjs .test-dist/data.test.mjs .test-dist/db.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "test:e2e": "npm run build && playwright test",
     "test:all": "npm run check && playwright test"
   },
   "dependencies": {
+    "better-sqlite3": "13.2.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "22.20.6",
     "@types/react": "18.3.12",
     "@types/react-dom": "18.3.1",
+    "electron": "45.3.1",
     "esbuild": "0.24.0",
     "typescript": "5.6.3"
   }

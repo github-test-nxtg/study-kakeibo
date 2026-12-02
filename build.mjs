@@ -1,5 +1,6 @@
 // esbuild で src/ を1ファイルにまとめ、CSS と JS をインライン化した dist/index.html を出力する。
-// Artifacts（単一HTML）で動かすための構成。Electron 移行時は electron-vite 等に置き換える。
+// あわせて Electron 用の dist-electron/main.js・preload.js も出力する。
+// 単一HTMLは Artifacts・ブラウザでもそのまま動き、Electron でも同じファイルを読み込む。
 import * as esbuild from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 
@@ -35,10 +36,27 @@ const options = {
   }],
 };
 
+// Electron のメインプロセスと preload（dist-electron/）。
+// better-sqlite3 はネイティブモジュールなので同梱せず、実行時に node_modules から読む。
+const electronOptions = {
+  entryPoints: { main: 'electron/main.ts', preload: 'electron/preload.ts' },
+  outdir: 'dist-electron',
+  bundle: true,
+  platform: 'node',
+  format: 'cjs',
+  target: 'node22',
+  external: ['electron', 'better-sqlite3'],
+  loader: { '.sql': 'text' },
+  logLevel: 'warning',
+};
+
 if (watch) {
   const ctx = await esbuild.context(options);
   await ctx.watch();
-  console.log('watching src/ ... (dist/index.html をブラウザで開いてください)');
+  const electronCtx = await esbuild.context(electronOptions);
+  await electronCtx.watch();
+  console.log('watching src/ electron/ ... (dist/index.html をブラウザで開くか、npm run electron で起動してください)');
 } else {
-  await esbuild.build(options);
+  await Promise.all([esbuild.build(options), esbuild.build(electronOptions)]);
+  console.log('dist-electron/main.js, dist-electron/preload.js');
 }

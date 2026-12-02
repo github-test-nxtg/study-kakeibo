@@ -1,0 +1,111 @@
+import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import path from 'node:path';
+import { KAKEIBO_CHANNELS as CH } from '../src/data/kakeiboApi';
+import { checkTransaction, checkTransactionInput } from '../src/domain/validation';
+import type { Transaction, TransactionInput } from '../src/types';
+import { KakeiboDatabase } from './db';
+
+/**
+ * メインプロセス。ウィンドウを作り、IPC で受けた操作を SQLite に保存する。
+ * レンダラーから来た値は信用せず、ここで必ず検証してから DB に渡す。
+ */
+
+// E2E テストでは一時フォルダを使う（通常は %APPDATA%\kakeibo-prototype。package.json の name から決まる）
+if (process.env.KAKEIBO_USER_DATA) app.setPath('userData', process.env.KAKEIBO_USER_DATA);
+
+let db: KakeiboDatabase | null = null;
+
+function database(): KakeiboDatabase {
+  db ??= new KakeiboDatabase(path.join(app.getPath('userData'), 'kakeibo.db'));
+  return db;
+}
+
+function assertInput(value: unknown): TransactionInput {
+  const issue = checkTransactionInput(value);
+  if (issue) throw new Error(issue);
+  return value as TransactionInput;
+}
+
+function assertTransaction(value: unknown): Transaction {
+  const issue = checkTransaction(value);
+  if (issue) throw new Error(issue);
+  return value as Transaction;
+}
+
+function assertId(value: unknown): string {
+  if (typeof value !== 'string' || value === '') throw new Error('id が正しくありません');
+  return value;
+}
+
+function registerHandlers() {
+  ipcMain.handle(CH.isInitialized, () => database().isInitialized());
+  ipcMain.handle(CH.list, () => database().list());
+  ipcMain.handle(CH.create, (_e, input: unknown) => database().create(assertInput(input)));
+  ipcMain.handle(CH.update, (_e, id: unknown, input: unknown) => database().update(assertId(id), assertInput(input)));
+  ipcMain.handle(CH.remove, (_e, id: unknown) => database().remove(assertId(id)));
+  ipcMain.handle(CH.restore, (_e, item: unknown) => database().restore(assertTransaction(item)));
+  ipcMain.handle(CH.replaceAll, (_e, items: unknown) => {
+    if (!Array.isArray(items)) throw new Error('記録の一覧が正しくありません');
+    const checked = items.map((item, i) => {
+      const issue = checkTransaction(item);
+      if (issue) throw new Error(`${i + 1}件目: ${issue}`);
+      return item as Transaction;
+    });
+    if (new Set(checked.map((t) => t.id)).size !== checked.length) throw new Error('同じ id の記録が含まれています');
+    database().replaceAll(checked);
+  });
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 860,
+    minWidth: 360,
+    minHeight: 480,
+    title: '家計簿',
+    autoHideMenuBar: true,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  // アプリの外へは移動させない。外部リンクは既定のブラウザで開く
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+
+  win.once('ready-to-show', () => win.show());
+  void win.loadFile(path.join(__dirname, '../dist/index.html'));
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+
+  app.whenReady().then(() => {
+    registerHandlers();
+    createWindow();
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+
+  app.on('window-all-closed', () => {
+    db?.close();
+    db = null;
+    if (process.platform !== 'darwin') app.quit();
+  });
+}

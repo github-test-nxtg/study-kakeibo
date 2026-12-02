@@ -4,7 +4,7 @@ import type { Transaction } from '../src/types';
 import { createCategoryLookup } from '../src/domain/categories';
 import { shiftMonth, isValidISODate } from '../src/domain/dates';
 import { categoryBreakdown, monthlyTrend, searchTransactions, summarize } from '../src/domain/summary';
-import { parseAmount, validateTransaction } from '../src/domain/validation';
+import { checkTransaction, checkTransactionInput, parseAmount, validateTransaction } from '../src/domain/validation';
 import { createSampleTransactions } from '../src/data/sampleData';
 import { backupFileName, describeIssue, mergeTransactions, parseBackup, serializeBackup } from '../src/domain/backup';
 
@@ -121,4 +121,18 @@ test('mergeTransactions: 同じ id は重複させず既存を残す', () => {
   assert.equal(r.items[0].amount, 100);
   assert.equal(r.added, 1);
   assert.equal(r.skipped, 1);
+});
+
+test('checkTransactionInput / checkTransaction: 型の分からない値を検証する', () => {
+  const input = { type: 'expense', date: '2026-11-03', categoryId: 'food', amount: 100, memo: '' };
+  assert.equal(checkTransactionInput(input), null);
+  assert.equal(checkTransactionInput(null), '記録の形式が正しくありません');
+  assert.equal(checkTransactionInput([input]), '記録の形式が正しくありません');
+  assert.equal(checkTransactionInput({ ...input, memo: 1 }), 'memo が文字列ではありません');
+  assert.equal(checkTransactionInput({ ...input, amount: '100' }), 'amount が数値ではありません');
+  assert.equal(checkTransactionInput({ ...input, amount: 0, date: 'x' }), '日付を正しく入力してください、1円以上の整数で入力してください');
+
+  assert.equal(checkTransaction(t({})), null);
+  assert.equal(checkTransaction(input), 'id がありません');
+  assert.equal(checkTransaction({ ...t({}), createdAt: undefined }), 'createdAt が文字列ではありません');
 });

@@ -18,6 +18,30 @@ export function validateTransaction(input: TransactionInput): ValidationErrors {
   return errors;
 }
 
+/**
+ * 型の分からない値（IPC やファイルから来たもの）が正しい入力値か調べる。
+ * 問題があれば理由を1つの文にして返し、なければ null。
+ */
+export function checkTransactionInput(raw: unknown): string | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return '記録の形式が正しくありません';
+  const obj = raw as Record<string, unknown>;
+  const wrongType = (['type', 'date', 'categoryId', 'memo'] as const).find((key) => typeof obj[key] !== 'string');
+  if (wrongType) return `${wrongType} が文字列ではありません`;
+  if (typeof obj.amount !== 'number') return 'amount が数値ではありません';
+  const messages = Object.values(validateTransaction(obj as unknown as TransactionInput));
+  return messages.length > 0 ? messages.join('、') : null;
+}
+
+/** 保存済みの記録（id・作成日時つき）として正しいか調べる。checkTransactionInput に加えて id などを見る */
+export function checkTransaction(raw: unknown): string | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return '記録の形式が正しくありません';
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.id !== 'string' || obj.id === '') return 'id がありません';
+  const wrongType = (['createdAt', 'updatedAt'] as const).find((key) => typeof obj[key] !== 'string');
+  if (wrongType) return `${wrongType} が文字列ではありません`;
+  return checkTransactionInput(raw);
+}
+
 /** "1,200" "１２００" "¥1200" などを整数に変換する。変換できなければ NaN */
 export function parseAmount(raw: string): number {
   const cleaned = raw.normalize('NFKC').replace(/[,¥円\s]/g, '');

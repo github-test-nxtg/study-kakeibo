@@ -8,10 +8,12 @@ npm install
 npm run build   # → dist/index.html をブラウザで開く
 npm test             # 単体テスト
 npm run test:all     # 型チェック・単体テスト・ビルド・画面操作テスト
+npm run electron     # Electron 版（デスクトップアプリ、SQLite に保存）を起動
 ```
 
 Docker の場合は `docker compose up app`（ビルドと単体テスト）、
-`docker compose run --rm e2e`（画面操作テストまで全部）。
+`docker compose run --rm e2e`（画面操作テストまで全部）、
+`docker compose run --rm electron`（Electron 版の画面操作テスト）。
 
 キーボード: `N` 新規記入 / `/` 検索 / `←` `→` 月の移動 / `Ctrl+Enter` 保存 / `Esc` 閉じる
 
