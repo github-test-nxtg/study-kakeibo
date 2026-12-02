@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { KAKEIBO_CHANNELS as CH, type KakeiboApi } from '../src/data/kakeiboApi';
+import { DESKTOP_CHANNELS as DESKTOP, type DesktopApi } from '../src/platform/desktopApi';
 
 /**
  * レンダラーに公開する API。ipcRenderer そのものは渡さず、決めたチャンネルだけを呼べるようにする。
@@ -15,4 +16,9 @@ const api: KakeiboApi = {
   replaceAll: (items) => ipcRenderer.invoke(CH.replaceAll, items),
 };
 
+const desktop: DesktopApi = {
+  setTheme: (mode) => ipcRenderer.invoke(DESKTOP.setTheme, mode),
+};
+
 contextBridge.exposeInMainWorld('kakeiboApi', api);
+contextBridge.exposeInMainWorld('kakeiboDesktop', desktop);

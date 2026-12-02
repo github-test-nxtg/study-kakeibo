@@ -73,3 +73,28 @@ test('メインプロセスでも検証し、不正な値は保存しない', as
   expect(message).toContain('日付を正しく入力してください');
   await app.close();
 });
+
+test('テーマを切り替えると、メインプロセスの nativeTheme も追従する', async () => {
+  const { app, page } = await launch();
+  const themeSource = () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource);
+  await expect.poll(themeSource).toBe('system');
+
+  await page.getByRole('button', { name: '表示テーマ：システム' }).click();
+  await expect.poll(themeSource).toBe('light');
+  await page.getByRole('button', { name: '表示テーマ：ライト' }).click();
+  await expect.poll(themeSource).toBe('dark');
+  await expect.poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(true);
+
+  // 不正な値はメインプロセスで拒否する
+  const message = await page.evaluate(async () => {
+    try {
+      await window.kakeiboDesktop!.setTheme('purple' as never);
+      return 'set';
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  });
+  expect(message).toContain('テーマの指定が正しくありません');
+  await expect.poll(themeSource).toBe('dark');
+  await app.close();
+});

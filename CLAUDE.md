@@ -35,6 +35,7 @@ React 18 + TypeScript の家計簿アプリ試作品。将来 Electron + SQLite 
 - src/types … ドメイン型
 - src/domain … 純粋関数（集計・日付・検索・バリデーション・カテゴリ定義）
 - src/data … Repository インターフェースと実装、サンプルデータ
+- src/platform … データ以外のデスクトップ機能の型（Electron の preload が公開する `kakeiboDesktop`）
 - src/hooks … useTransactions（データ）、useTheme（テーマ）
 - src/components … 表示コンポーネント
 - docs/schema.sql … SQLite スキーマ案

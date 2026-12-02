@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { isThemeMode, nextThemeMode } from '../domain/theme';
+import '../platform/desktopApi';
 import type { ThemeMode } from '../types';
 
 const KEY = 'kakeibo:theme';
@@ -6,7 +8,7 @@ const KEY = 'kakeibo:theme';
 function readMode(): ThemeMode {
   try {
     const v = window.localStorage.getItem(KEY);
-    if (v === 'light' || v === 'dark' || v === 'system') return v;
+    if (isThemeMode(v)) return v;
   } catch {
     /* 保存領域が使えない場合はシステム設定に従う */
   }
@@ -15,7 +17,7 @@ function readMode(): ThemeMode {
 
 /**
  * テーマ切り替え。CSS 側は :root[data-theme] と prefers-color-scheme で色を切り替える。
- * Electron では nativeTheme.themeSource と同期させるとタイトルバーも追従する。
+ * Electron 版ではメインプロセスの nativeTheme.themeSource も合わせ、タイトルバーの色を追従させる。
  */
 export function useTheme() {
   const [mode, setMode] = useState<ThemeMode>(readMode);
@@ -29,8 +31,10 @@ export function useTheme() {
     } catch {
       /* noop */
     }
+    // 失敗しても画面の色は切り替わっているので、タイトルバーが追従しないだけで済ませる
+    window.kakeiboDesktop?.setTheme(mode).catch(() => {});
   }, [mode]);
 
-  const cycle = () => setMode((m) => (m === 'system' ? 'light' : m === 'light' ? 'dark' : 'system'));
+  const cycle = () => setMode(nextThemeMode);
   return { mode, setMode, cycle };
 }

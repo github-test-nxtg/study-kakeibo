@@ -1,7 +1,9 @@
-import { app, BrowserWindow, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, nativeTheme, shell } from 'electron';
 import path from 'node:path';
 import { KAKEIBO_CHANNELS as CH } from '../src/data/kakeiboApi';
+import { isThemeMode } from '../src/domain/theme';
 import { checkTransaction, checkTransactionInput } from '../src/domain/validation';
+import { DESKTOP_CHANNELS } from '../src/platform/desktopApi';
 import type { Transaction, TransactionInput } from '../src/types';
 import { KakeiboDatabase } from './db';
 
@@ -53,6 +55,12 @@ function registerHandlers() {
     });
     if (new Set(checked.map((t) => t.id)).size !== checked.length) throw new Error('同じ id の記録が含まれています');
     database().replaceAll(checked);
+  });
+
+  // 画面のテーマに合わせてタイトルバーなど OS 側の表示も切り替える
+  ipcMain.handle(DESKTOP_CHANNELS.setTheme, (_e, mode: unknown) => {
+    if (!isThemeMode(mode)) throw new Error('テーマの指定が正しくありません');
+    nativeTheme.themeSource = mode;
   });
 }
 

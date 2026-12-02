@@ -7,6 +7,7 @@ import { categoryBreakdown, monthlyTrend, searchTransactions, summarize } from '
 import { checkTransaction, checkTransactionInput, parseAmount, validateTransaction } from '../src/domain/validation';
 import { createSampleTransactions } from '../src/data/sampleData';
 import { backupFileName, describeIssue, mergeTransactions, parseBackup, serializeBackup } from '../src/domain/backup';
+import { isThemeMode, nextThemeMode } from '../src/domain/theme';
 
 const lookup = createCategoryLookup();
 const t = (p: Partial<Transaction>): Transaction => ({
@@ -135,4 +136,12 @@ test('checkTransactionInput / checkTransaction: 型の分からない値を検�
   assert.equal(checkTransaction(t({})), null);
   assert.equal(checkTransaction(input), 'id がありません');
   assert.equal(checkTransaction({ ...t({}), createdAt: undefined }), 'createdAt が文字列ではありません');
+});
+
+test('isThemeMode / nextThemeMode: テーマの判定と切り替え順', () => {
+  for (const v of ['system', 'light', 'dark']) assert.equal(isThemeMode(v), true);
+  for (const v of ['Dark', '', null, undefined, 1, {}]) assert.equal(isThemeMode(v), false);
+  assert.equal(nextThemeMode('system'), 'light');
+  assert.equal(nextThemeMode('light'), 'dark');
+  assert.equal(nextThemeMode('dark'), 'system');
 });

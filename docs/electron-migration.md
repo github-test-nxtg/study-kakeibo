@@ -26,7 +26,7 @@ React (renderer)
 | `electron/main.ts` | 新規。BrowserWindow 作成、`ipcMain.handle` 登録（受け取った値を検証してから DB へ）、DB 初期化 | 済 |
 | `electron/preload.ts` | 新規。`contextBridge.exposeInMainWorld('kakeiboApi', …)` | 済 |
 | `electron/db.ts` | 新規。better-sqlite3 で `docs/schema.sql` を実行し CRUD を提供。カテゴリは初回に `DEFAULT_CATEGORIES` を投入 | 済 |
-| `src/hooks/useTheme.ts` | `nativeTheme.themeSource` と同期（任意） | 未 |
+| `src/hooks/useTheme.ts` | `nativeTheme.themeSource` と同期。preload が `window.kakeiboDesktop.setTheme`（型は `src/platform/desktopApi.ts`）を公開し、main は `isThemeMode` で検証してから設定する | 済 |
 | `build.mjs` | electron-vite は使わず、同じ esbuild で `dist-electron/main.js`・`preload.js` も出力するようにした | 済 |
 | `index.template.html` | Google Fonts を同梱フォントに変更し、CSP を設定 | 未 |
 

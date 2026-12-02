@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Transaction, TransactionInput } from '../src/types';
 import { IpcTransactionRepository, ipcErrorMessage } from '../src/data/ipcRepository';
 import { KAKEIBO_CHANNELS, type KakeiboApi } from '../src/data/kakeiboApi';
+import { DESKTOP_CHANNELS } from '../src/platform/desktopApi';
 import { RepositoryError } from '../src/data/repository';
 
 const item: Transaction = {
@@ -74,4 +75,11 @@ test('KAKEIBO_CHANNELS: チャンネル名が重複しない', () => {
   const names = Object.values(KAKEIBO_CHANNELS);
   assert.equal(new Set(names).size, names.length);
   assert.ok(names.every((n) => n.startsWith('tx:')));
+});
+
+test('DESKTOP_CHANNELS: 記録用のチャンネルと名前が重ならない', () => {
+  const desktop = Object.values(DESKTOP_CHANNELS);
+  assert.ok(desktop.every((n) => n.startsWith('app:')));
+  const all = [...Object.values(KAKEIBO_CHANNELS), ...desktop];
+  assert.equal(new Set(all).size, all.length);
 });
