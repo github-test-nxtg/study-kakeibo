@@ -12,7 +12,7 @@ React 18 + TypeScript の家計簿アプリ試作品。同じ画面のコード�
 - `npm run build` … dist/index.html（CSS/JS インラインの単一ファイル）と dist-electron/（Electron のメイン・preload）を生成
 - `npm run dev` … 変更を監視して dist/index.html と dist-electron/ を再生成
 - `npm run typecheck` … tsc --noEmit（src と electron の両方）
-- `npm test` … src/domain・sampleData・IPC Repository・SQLite（electron/db.ts）の単体テスト（node:test、tests/*.test.ts）
+- `npm test` … src/domain・sampleData・IPC Repository・SQLite（electron/db.ts）・自動バックアップ（electron/backup.ts）の単体テスト（node:test、tests/*.test.ts）
 - `npm run check` … 型チェック＋単体テスト＋ビルド（数秒）
 - `npm run test:e2e` … 画面操作テスト（Playwright、tests/e2e）
 - `npm run electron` … Electron 版を起動（データは `%APPDATA%\kakeibo-prototype\kakeibo.db`）
@@ -41,13 +41,13 @@ React 18 + TypeScript の家計簿アプリ試作品。同じ画面のコード�
 
 ## ディレクトリ
 - src/types … ドメイン型
-- src/domain … 純粋関数（集計・日付・検索・バリデーション・カテゴリ定義・バックアップの変換・テーマ）
+- src/domain … 純粋関数（集計・日付・検索・バリデーション・カテゴリ定義・バックアップの変換・自動バックアップの世代管理・テーマ）
 - src/data … Repository インターフェースと実装（localStorage 版・IPC 版）、IPC の型とチャンネル名、サンプルデータ
 - src/platform … データ以外のデスクトップ機能の型（Electron の preload が公開する `kakeiboDesktop`）
-- src/hooks … useTransactions（データ）、useTheme（テーマ）
+- src/hooks … useTransactions（データ）、useTheme（テーマ）、useAutoBackup（Electron 版の自動バックアップの通知とメニュー）
 - src/components … 表示コンポーネント
 - src/utils … 表示の整形・ID 生成・ファイルのダウンロード
-- electron … メインプロセス（main.ts）、preload（preload.ts）、SQLite の読み書き（db.ts）
+- electron … メインプロセス（main.ts）、preload（preload.ts）、SQLite の読み書き（db.ts）、自動バックアップ（backup.ts）
 - tests … 単体テスト（*.test.ts）、画面操作テスト（e2e はブラウザ版、electron は Electron 版）
 - .github/workflows/test.yml … GitHub Actions（test・electron・windows の3ジョブ）
 - docs/schema.sql … SQLite のスキーマ。electron/db.ts が起動時に実行する。
@@ -56,7 +56,6 @@ React 18 + TypeScript の家計簿アプリ試作品。同じ画面のコード�
 
 ## 次のタスク候補
 Electron 版への移行は完了した。残りの候補（上ほど優先。着手前にユーザーに確認する）:
-1. データの自動バックアップ（今は手動の書き出しだけ）
-2. アプリのアイコン（今は Electron の既定）
-3. 自動更新（更新ファイルの置き場所を決める必要がある）
-4. コード署名（証明書の費用がかかる）
+1. アプリのアイコン（今は Electron の既定）
+2. 自動更新（更新ファイルの置き場所を決める必要がある）
+3. コード署名（証明書の費用がかかる）

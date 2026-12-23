@@ -10,7 +10,7 @@
     "build": "node build.mjs",
     "dev": "node build.mjs --watch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.electron.json",
-    "test": "esbuild tests/domain.test.ts tests/data.test.ts tests/db.test.ts --bundle --platform=node --format=esm --outdir=.test-dist --out-extension:.js=.mjs --loader:.sql=text --external:better-sqlite3 --log-level=warning && node --test .test-dist/domain.test.mjs .test-dist/data.test.mjs .test-dist/db.test.mjs",
+    "test": "esbuild tests/domain.test.ts tests/data.test.ts tests/db.test.ts tests/backup.test.ts --bundle --platform=node --format=esm --outdir=.test-dist --out-extension:.js=.mjs --loader:.sql=text --external:better-sqlite3 --log-level=warning && node --test .test-dist/domain.test.mjs .test-dist/data.test.mjs .test-dist/db.test.mjs .test-dist/backup.test.mjs",
     "check": "npm run typecheck && npm test && npm run build",
     "test:e2e": "npm run build && playwright test",
     "test:all": "npm run check && playwright test",

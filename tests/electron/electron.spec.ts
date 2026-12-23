@@ -208,3 +208,80 @@ test('ブラウザ版から移すときと同じ手順（書き出し → 読み
   await expect(entry(again.page, '移行テスト')).toBeVisible();
   await again.app.close();
 });
+
+// ---- 自動バックアップ ----
+
+const backupDir = () => path.join(userData, 'backups');
+const backupFiles = (kind: 'daily' | 'before-replace') =>
+  fs.existsSync(backupDir()) ? fs.readdirSync(backupDir()).filter((n) => n.endsWith(`_${kind}.json`)) : [];
+
+async function openMenuItem(page: Page, name: RegExp) {
+  await page.getByRole('button', { name: /データ/ }).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
+test('自動バックアップ: 起動時に1日1回、全件を置き換える直前にも保存し、読み込みで戻せる', async () => {
+  let { app, page } = await launch();
+  await expect(page.getByRole('button', { name: /を編集/ }).first()).toBeVisible();
+  expect(backupFiles('daily')).toHaveLength(0); // 初回起動時は記録がまだない
+  await app.close();
+
+  ({ app, page } = await launch());
+  expect(backupFiles('daily')).toHaveLength(1);
+  await app.close();
+
+  ({ app, page } = await launch());
+  expect(backupFiles('daily')).toHaveLength(1);
+
+  await page.getByRole('button', { name: '記入する' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('金額').fill('9753');
+  await form.getByRole('button', { name: '食費' }).click();
+  await form.getByLabel('メモ').fill('自動バックアップ');
+  await form.getByRole('button', { name: '記入する' }).click();
+  await expect(entry(page, '自動バックアップ')).toBeVisible();
+
+  // 確認なしで全件が置き換わる操作でも、直前の状態が残る
+  await openMenuItem(page, /サンプルデータに戻す/);
+  await expect(entry(page, '自動バックアップ')).toHaveCount(0);
+  const [saved, ...rest] = backupFiles('before-replace');
+  expect(rest).toHaveLength(0);
+
+  const choosing = page.waitForEvent('filechooser');
+  await openMenuItem(page, /ファイルから読み込む/);
+  await (await choosing).setFiles(path.join(backupDir(), saved));
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: /置き換える/ }).check();
+  await dialog.getByRole('button', { name: '読み込む' }).click();
+  await dialog.getByRole('button', { name: '置き換えて読み込む' }).click();
+  await expect(entry(page, '自動バックアップ')).toHaveAccessibleName(/9,753/);
+
+  // メニューからフォルダーを開く（テストでは実際には開かず、渡されたパスを確かめる）
+  await app.evaluate(({ shell }) => {
+    shell.openPath = async (p) => {
+      (globalThis as { openedPath?: string }).openedPath = p;
+      return '';
+    };
+  });
+  await openMenuItem(page, /自動バックアップのフォルダーを開く/);
+  await expect.poll(() => app.evaluate(() => (globalThis as { openedPath?: string }).openedPath)).toBe(backupDir());
+  await app.close();
+});
+
+test('自動バックアップ: 保存できないときは起動時に知らせ、全件の置き換えは中止する', async () => {
+  let { app, page } = await launch();
+  await expect(page.getByRole('button', { name: /を編集/ }).first()).toBeVisible();
+  await app.close();
+
+  fs.writeFileSync(backupDir(), 'フォルダーを作れないようにする');
+  ({ app, page } = await launch());
+  await expect(page.getByText(/自動バックアップを保存できませんでした/)).toBeVisible();
+
+  const count = await page.getByRole('button', { name: /を編集/ }).count();
+  expect(count).toBeGreaterThan(0);
+  await openMenuItem(page, /すべての記録を削除/);
+  await page.getByRole('menuitem', { name: /本当にすべて削除する/ }).click();
+  await expect(page.getByText(/自動バックアップを保存できないため、中止しました/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /を編集/ })).toHaveCount(count);
+  await app.close();
+});

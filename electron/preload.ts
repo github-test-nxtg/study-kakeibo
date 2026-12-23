@@ -18,6 +18,8 @@ const api: KakeiboApi = {
 
 const desktop: DesktopApi = {
   setTheme: (mode) => ipcRenderer.invoke(DESKTOP.setTheme, mode),
+  startupBackupError: () => ipcRenderer.invoke(DESKTOP.startupBackupError),
+  openBackupFolder: () => ipcRenderer.invoke(DESKTOP.openBackupFolder),
 };
 
 contextBridge.exposeInMainWorld('kakeiboApi', api);

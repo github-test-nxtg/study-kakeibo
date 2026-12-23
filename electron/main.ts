@@ -5,6 +5,7 @@ import { isThemeMode } from '../src/domain/theme';
 import { checkTransaction, checkTransactionInput } from '../src/domain/validation';
 import { DESKTOP_CHANNELS } from '../src/platform/desktopApi';
 import type { Transaction, TransactionInput } from '../src/types';
+import { AutoBackup } from './backup';
 import { KakeiboDatabase } from './db';
 
 /**
@@ -21,6 +22,39 @@ let db: KakeiboDatabase | null = null;
 function database(): KakeiboDatabase {
   db ??= new KakeiboDatabase(path.join(app.getPath('userData'), 'kakeibo.db'));
   return db;
+}
+
+/** 自動バックアップの保存先は「ドキュメント」の中。E2E テストでは一時フォルダに入れる */
+function autoBackup(): AutoBackup {
+  const dir = process.env.KAKEIBO_USER_DATA
+    ? path.join(process.env.KAKEIBO_USER_DATA, 'backups')
+    : path.join(app.getPath('documents'), '家計簿バックアップ');
+  return new AutoBackup(dir);
+}
+
+let startupBackupError: string | null = null;
+
+/** その日の最初の起動時に保存する。失敗してもアプリは使えるようにし、理由は画面で知らせる */
+function backupOnStartup() {
+  try {
+    autoBackup().daily(database().list());
+  } catch (e) {
+    startupBackupError = `自動バックアップを保存できませんでした（${reasonOf(e)}）`;
+  }
+}
+
+/** 全件を置き換える前に保存する。保存できなければ、元に戻せなくなるので置き換えも中止する */
+function backupBeforeReplace() {
+  const items = database().list();
+  try {
+    autoBackup().beforeReplace(items);
+  } catch (e) {
+    throw new Error(`自動バックアップを保存できないため、中止しました（${reasonOf(e)}）`);
+  }
+}
+
+function reasonOf(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }
 
 function assertInput(value: unknown): TransactionInput {
@@ -55,6 +89,7 @@ function registerHandlers() {
       return item as Transaction;
     });
     if (new Set(checked.map((t) => t.id)).size !== checked.length) throw new Error('同じ id の記録が含まれています');
+    backupBeforeReplace();
     database().replaceAll(checked);
   });
 
@@ -62,6 +97,12 @@ function registerHandlers() {
   ipcMain.handle(DESKTOP_CHANNELS.setTheme, (_e, mode: unknown) => {
     if (!isThemeMode(mode)) throw new Error('テーマの指定が正しくありません');
     nativeTheme.themeSource = mode;
+  });
+
+  ipcMain.handle(DESKTOP_CHANNELS.startupBackupError, () => startupBackupError);
+  ipcMain.handle(DESKTOP_CHANNELS.openBackupFolder, async () => {
+    const message = await shell.openPath(autoBackup().ensureDir());
+    if (message) throw new Error(`フォルダーを開けませんでした（${message}）`);
   });
 }
 
@@ -106,6 +147,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     registerHandlers();
+    backupOnStartup();
     createWindow();
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

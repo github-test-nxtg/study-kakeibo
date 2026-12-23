@@ -12,6 +12,8 @@ interface Props {
   onCycleTheme: () => void;
   onExport: () => void;
   onImportFile: (file: File) => void;
+  /** 自動バックアップのフォルダーを開く。自動バックアップのないブラウザ版では undefined */
+  onOpenBackups?: () => void;
   onResetSample: () => void;
   onClearAll: () => void;
 }
@@ -51,6 +53,7 @@ export function Header(props: Props) {
         <DataMenu
           onExport={props.onExport}
           onImportFile={props.onImportFile}
+          onOpenBackups={props.onOpenBackups}
           onResetSample={props.onResetSample}
           onClearAll={props.onClearAll}
         />
@@ -62,11 +65,12 @@ export function Header(props: Props) {
 interface DataMenuProps {
   onExport: () => void;
   onImportFile: (file: File) => void;
+  onOpenBackups?: () => void;
   onResetSample: () => void;
   onClearAll: () => void;
 }
 
-function DataMenu({ onExport, onImportFile, onResetSample, onClearAll }: DataMenuProps) {
+function DataMenu({ onExport, onImportFile, onOpenBackups, onResetSample, onClearAll }: DataMenuProps) {
   const [open, setOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -116,6 +120,12 @@ function DataMenu({ onExport, onImportFile, onResetSample, onClearAll }: DataMen
             ファイルから読み込む
             <small>書き出したファイルから記録を戻します</small>
           </button>
+          {onOpenBackups && (
+            <button role="menuitem" onClick={() => { onOpenBackups(); setOpen(false); }}>
+              自動バックアップのフォルダーを開く
+              <small>1日1回と、全件を置き換える直前に保存しています</small>
+            </button>
+          )}
           <hr className="menu__sep" />
           <button role="menuitem" onClick={() => { onResetSample(); setOpen(false); }}>
             サンプルデータに戻す
@@ -124,7 +134,7 @@ function DataMenu({ onExport, onImportFile, onResetSample, onClearAll }: DataMen
           {confirmClear ? (
             <button role="menuitem" className="danger" onClick={() => { onClearAll(); setOpen(false); }}>
               本当にすべて削除する
-              <small>この操作は取り消せません</small>
+              <small>{onOpenBackups ? '直前の記録は自動でバックアップします' : 'この操作は取り消せません'}</small>
             </button>
           ) : (
             <button role="menuitem" onClick={() => setConfirmClear(true)}>

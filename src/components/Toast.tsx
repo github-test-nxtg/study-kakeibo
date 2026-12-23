@@ -10,7 +10,9 @@ export interface ToastState {
 export function Toast({ toast, onDismiss }: { toast: ToastState | null; onDismiss: () => void }) {
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(onDismiss, toast.action ? 6000 : 3200);
+    // エラーは理由まで読めるように長めに出す
+    const duration = toast.tone === 'error' ? 8000 : toast.action ? 6000 : 3200;
+    const timer = window.setTimeout(onDismiss, duration);
     return () => window.clearTimeout(timer);
   }, [toast, onDismiss]);
 

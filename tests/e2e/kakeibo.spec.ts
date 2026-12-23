@@ -280,3 +280,9 @@ test('CSP が有効で、外部への読み込みはなく、アプリの操作�
   expect(violations).toHaveLength(1);
   expect(requests.every((url) => /^(file|blob|data):/.test(url))).toBe(true);
 });
+
+test('ブラウザ版には、自動バックアップのメニューを出さない', async ({ page }) => {
+  await openDataMenu(page);
+  await expect(page.getByRole('menuitem', { name: /ファイルに書き出す/ })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /自動バックアップ/ })).toHaveCount(0);
+});

@@ -5,6 +5,7 @@ import { DEFAULT_CATEGORIES, createCategoryLookup } from './domain/categories';
 import { currentMonth, shiftMonth, todayISO, toMonthKey } from './domain/dates';
 import { categoryBreakdown, filterByMonth, monthlyTrend, normalizeText, searchTransactions, sortByDateDesc, summarize } from './domain/summary';
 import { useTransactions } from './hooks/useTransactions';
+import { useAutoBackup } from './hooks/useAutoBackup';
 import { useTheme } from './hooks/useTheme';
 import { Header } from './components/Header';
 import { MonthSummary } from './components/MonthSummary';
@@ -49,6 +50,8 @@ export function App({ repository }: Props) {
   const notify = useCallback((t: Omit<ToastState, 'id'>) => setToast({ ...t, id: Date.now() }), []);
   const dismissToast = useCallback(() => setToast(null), []);
   const closeImport = useCallback(() => setImporting(null), []);
+  const notifyError = useCallback((message: string) => notify({ message, tone: 'error' }), [notify]);
+  const autoBackup = useAutoBackup(tx.status === 'ready', notifyError);
 
   // ---- 派生データ（すべて純粋関数で計算） ----
   const summary = useMemo(() => summarize(tx.items, month), [tx.items, month]);
@@ -183,6 +186,7 @@ export function App({ repository }: Props) {
         onCycleTheme={theme.cycle}
         onExport={() => void handleExport().catch(() => {})}
         onImportFile={(file) => void handleImportFile(file)}
+        onOpenBackups={autoBackup.openFolder}
         onResetSample={() => tx.resetWithSample().then(() => notify({ message: 'サンプルデータを読み込みました' }))}
         onClearAll={() => tx.clearAll().then(() => notify({ message: 'すべての記録を削除しました' }))}
       />
