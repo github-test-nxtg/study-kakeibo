@@ -43,7 +43,12 @@ React (renderer)
   - コード署名をしていないので、初回は SmartScreen の警告が出る（「詳細情報」→「実行」で起動できる）。
   - アプリのアイコンは Electron の既定のまま。
   - 自動更新はない。新しい版のインストーラーを実行すると上書きされる。
-- electron-builder が使う tar・minimatch などに `npm audit` の警告がある（ビルド時にだけ使い、インストーラーには入らない）。electron-builder 26 系では未修正。
+- `npm audit` の警告（2026-12-23 に確認）: インストーラーに入る依存（`npm audit --omit=dev`）は0件。開発用の道具に9件残っている。
+  - もとは electron-builder が使う tar・plist・minimatch の3つで、残りはそれに依存するパッケージ。どれもビルド時にだけ使い、インストーラーには入らない。
+  - tar は electron-builder がダウンロードしたビルド用の道具の展開、plist は macOS 用の処理、minimatch は package.json の `files` の照合に使う。家計簿のデータや外部からの入力は渡らない。
+  - 直すには electron-builder 26 が対応していないメジャー版に差し替える必要があるため、見送っている。electron-builder の新しい版が出たら `npm audit` を見直す。`npm audit fix --force` は electron-builder を 24 に下げるので使わない。
+  - semver は `overrides` で修正版（7.8.6）にしている。electron-builder を更新したら、不要になっていないか確認する。
+  - Electron 本体（Chromium）の脆弱性は `npm audit` にはほとんど出ない。Electron の更新は別に確認する。
 
 ## スケッチ
 
