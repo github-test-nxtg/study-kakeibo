@@ -73,6 +73,55 @@ test('初回起動でサンプルデータが入り、記入した記録は再�
   await app.close();
 });
 
+test('編集・削除・元に戻すの結果が、それぞれ再起動後も残る', async () => {
+  let { app, page } = await launch();
+  const restart = async () => {
+    await app.close();
+    ({ app, page } = await launch());
+    // 一覧の読み込みが終わるのを待つ（読み込み前の空の画面を「消えている」と誤判定しないため）
+    await expect(page.getByRole('button', { name: /を編集/ }).first()).toBeVisible();
+  };
+  const remove = async () => {
+    await entry(page, 'Electron一連').click();
+    await page.getByRole('dialog').getByRole('button', { name: '削除' }).click();
+    await expect(entry(page, 'Electron一連')).toHaveCount(0);
+  };
+
+  // 記入 → 編集で金額を変更
+  await page.getByRole('button', { name: '記入する' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('金額').fill('1111');
+  await dialog.getByRole('button', { name: '食費' }).click();
+  await dialog.getByLabel('メモ').fill('Electron一連');
+  await dialog.getByRole('button', { name: '記入する' }).click();
+  await expect(entry(page, 'Electron一連')).toHaveAccessibleName(/1,111/);
+
+  await entry(page, 'Electron一連').click();
+  await dialog.getByLabel('金額').fill('2222');
+  await dialog.getByRole('button', { name: '変更を保存' }).click();
+  await expect(entry(page, 'Electron一連')).toHaveAccessibleName(/2,222/);
+
+  await restart();
+  await expect(entry(page, 'Electron一連')).toHaveCount(1);
+  await expect(entry(page, 'Electron一連')).toHaveAccessibleName(/2,222/);
+
+  // 削除 → 元に戻す
+  await remove();
+  await page.getByRole('button', { name: '元に戻す' }).click();
+  await expect(entry(page, 'Electron一連')).toBeVisible();
+
+  await restart();
+  await expect(entry(page, 'Electron一連')).toHaveCount(1);
+  await expect(entry(page, 'Electron一連')).toHaveAccessibleName(/2,222/);
+
+  // もう一度削除
+  await remove();
+
+  await restart();
+  await expect(entry(page, 'Electron一連')).toHaveCount(0);
+  await app.close();
+});
+
 test('メインプロセスでも検証し、不正な値は保存しない', async () => {
   const { app, page } = await launch();
   const message = await page.evaluate(async () => {
