@@ -113,6 +113,8 @@ function createWindow() {
     minWidth: 360,
     minHeight: 480,
     title: '家計簿',
+    // パッケージ版は実行ファイルに組み込んだアイコンが使われる。`npm run electron` のときだけファイルから読む
+    icon: app.isPackaged ? undefined : path.join(__dirname, '../assets/icon.png'),
     autoHideMenuBar: true,
     show: false,
     webPreferences: {

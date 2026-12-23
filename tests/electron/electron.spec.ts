@@ -285,3 +285,18 @@ test('自動バックアップ: 保存できないときは起動時に知らせ
   await expect(page.getByRole('button', { name: /を編集/ })).toHaveCount(count);
   await app.close();
 });
+
+test('Windows のパッケージ版は、実行ファイルに家計簿のアイコンが組み込まれている', () => {
+  test.skip(process.platform !== 'win32' || !executablePath, 'Windows のパッケージ版だけで確かめる');
+  const ico = fs.readFileSync('assets/icon.ico');
+  const exe = fs.readFileSync(executablePath!);
+  // ICO の各サイズの画像は、そのままの内容で実行ファイルのリソースに入る
+  const count = ico.readUInt16LE(4);
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const at = 6 + i * 16;
+    const start = ico.readUInt32LE(at + 12);
+    const image = ico.subarray(start, start + ico.readUInt32LE(at + 8));
+    expect(exe.includes(image), `${ico[at] || 256}px のアイコン`).toBe(true);
+  }
+});

@@ -14,6 +14,7 @@
     "check": "npm run typecheck && npm test && npm run build",
     "test:e2e": "npm run build && playwright test",
     "test:all": "npm run check && playwright test",
+    "icons": "node scripts/icons.mjs",
     "dist:win": "npm run build && electron-builder --win --publish never",
     "dist:dir": "npm run build && electron-builder --dir --publish never"
   },
@@ -50,6 +51,7 @@
     ],
     "npmRebuild": false,
     "win": {
+      "icon": "assets/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -69,6 +71,7 @@
       "artifactName": "kakeibo-setup-${version}.${ext}"
     },
     "linux": {
+      "icon": "assets/icon.png",
       "target": "dir",
       "executableName": "kakeibo"
     }

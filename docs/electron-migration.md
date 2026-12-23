@@ -39,9 +39,10 @@ React (renderer)
 - インストーラーに入る実行時の依存は better-sqlite3 だけ。React などは dist/index.html に同梱済みなので devDependencies にした。
 - better-sqlite3 は Node-API のビルド済みバイナリがそのまま使えるので、`npmRebuild: false`（Electron 用のビルドし直しをしない）。
 - 作成は GitHub Actions の windows ジョブ（windows-latest）。インストーラーに入るものと同じ `release/win-unpacked/kakeibo.exe` で tests/electron を実行してから、インストーラーを成果物として保存する。
+- アイコンは `assets/icon.ico`（アプリ本体・インストーラー・ショートカットに使う）。元の図柄は `assets/icon.svg`（40px 以上）と `assets/icon-small.svg`（32px 以下の簡略版）。
+  図柄を変えたら `docker compose run --rm e2e npm run icons` で作り直し、できた icon.ico と icon.png もコミットする。
 - 未対応:
   - コード署名をしていないので、初回は SmartScreen の警告が出る（「詳細情報」→「実行」で起動できる）。
-  - アプリのアイコンは Electron の既定のまま。
   - 自動更新はない。新しい版のインストーラーを実行すると上書きされる。
 - `npm audit` の警告（2026-12-23 に確認）: インストーラーに入る依存（`npm audit --omit=dev`）は0件。開発用の道具に9件残っている。
   - もとは electron-builder が使う tar・plist・minimatch の3つで、残りはそれに依存するパッケージ。どれもビルド時にだけ使い、インストーラーには入らない。

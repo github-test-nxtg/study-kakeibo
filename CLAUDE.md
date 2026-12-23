@@ -21,6 +21,7 @@ React 18 + TypeScript の家計簿アプリ試作品。同じ画面のコード�
 - `npm run dist:win` … Windows 用インストーラー（release/kakeibo-setup-<版>.exe、electron-builder）を作る。Windows 上で実行する。
   GitHub Actions の windows ジョブが作り、成果物 kakeibo-setup-windows としてダウンロードできる
 - `npm run dist:dir` … インストーラーを作らず、実行できるフォルダーだけ作る（release/*-unpacked。Docker の Linux でも動く）
+- `docker compose run --rm e2e npm run icons` … assets の SVG からアイコンを作り直す（図柄を変えたときだけ）
 - `docker compose run --rm e2e` … 型チェック〜ブラウザ版 E2E まですべて。作業の最後に必ず実行する
 - `docker compose run --rm electron` … Electron 版の画面操作テスト。electron/ や src/data を変えたら実行する
 
@@ -47,6 +48,8 @@ React 18 + TypeScript の家計簿アプリ試作品。同じ画面のコード�
 - src/hooks … useTransactions（データ）、useTheme（テーマ）、useAutoBackup（Electron 版の自動バックアップの通知とメニュー）
 - src/components … 表示コンポーネント
 - src/utils … 表示の整形・ID 生成・ファイルのダウンロード
+- assets … アプリのアイコン（SVG が元の図柄。icon.ico と icon.png は `npm run icons` で作る）
+- scripts … 手で実行する道具（icons.mjs）
 - electron … メインプロセス（main.ts）、preload（preload.ts）、SQLite の読み書き（db.ts）、自動バックアップ（backup.ts）
 - tests … 単体テスト（*.test.ts）、画面操作テスト（e2e はブラウザ版、electron は Electron 版）
 - .github/workflows/test.yml … GitHub Actions（test・electron・windows の3ジョブ）
@@ -56,6 +59,5 @@ React 18 + TypeScript の家計簿アプリ試作品。同じ画面のコード�
 
 ## 次のタスク候補
 Electron 版への移行は完了した。残りの候補（上ほど優先。着手前にユーザーに確認する）:
-1. アプリのアイコン（今は Electron の既定）
-2. 自動更新（更新ファイルの置き場所を決める必要がある）
-3. コード署名（証明書の費用がかかる）
+1. 自動更新（更新ファイルの置き場所を決める必要がある）
+2. コード署名（証明書の費用がかかる）
